@@ -237,6 +237,8 @@ Docker Desktop → **Settings → Docker Engine**，在原 JSON 里追加 `regis
 
 ### 构建与运行
 
+`启动网页-Docker.bat` 会先找 `docker` 命令（PATH → `%LOCALAPPDATA%\Programs\DockerDesktop` → `%ProgramFiles%\Docker`），找不到就直接提示未安装并退出。没装的话先按本节前面的步骤装 Docker Desktop。
+
 ```powershell
 cd <项目目录>
 

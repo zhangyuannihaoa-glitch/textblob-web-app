@@ -3,13 +3,32 @@ rem --- make sure Windows system tools are reachable even if PATH is trimmed ---
 set "PATH=%SystemRoot%\System32;%SystemRoot%;%PATH%"
 "%SystemRoot%\System32\chcp.com" 65001 >nul 2>&1
 cd /d "%~dp0"
-set "DOCKER=C:\Users\34833\AppData\Local\Programs\DockerDesktop\resources\bin\docker.exe"
+
+rem --- 定位 docker 命令：先查 PATH，再试常见安装位置 ---
+set "DOCKER="
+for /f "delims=" %%i in ('where docker 2^>nul') do if not defined DOCKER set "DOCKER=%%i"
+if not defined DOCKER if exist "%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe" set "DOCKER=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe"
+if not defined DOCKER if exist "%ProgramFiles%\Docker\Docker\resources\bin\docker.exe" set "DOCKER=%ProgramFiles%\Docker\Docker\resources\bin\docker.exe"
+if not defined DOCKER (
+  echo     [错误] 未找到 docker 命令，请先安装 Docker Desktop。
+  pause
+  exit /b 1
+)
+
+rem --- 定位 Docker Desktop 主程序，用于自动拉起引擎 ---
+set "DOCKER_DESKTOP="
+if exist "%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe" set "DOCKER_DESKTOP=%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe"
+if not defined DOCKER_DESKTOP if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" set "DOCKER_DESKTOP=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
 
 echo [1/3] 检查 Docker 引擎...
 "%DOCKER%" version --format "{{.Server.Version}}" >nul 2>&1
 if errorlevel 1 (
   echo     Docker 没在运行，正在启动 Docker Desktop...
-  start "" "C:\Users\34833\AppData\Local\Programs\DockerDesktop\Docker Desktop.exe"
+  if defined DOCKER_DESKTOP (
+    start "" "%DOCKER_DESKTOP%"
+  ) else (
+    echo     没找到 Docker Desktop 主程序，请手动启动。
+  )
   echo     等待引擎就绪（最多 90 秒）...
   for /l %%i in (1,1,18) do (
     "%SystemRoot%\System32\timeout.exe" /t 5 /nobreak >nul
