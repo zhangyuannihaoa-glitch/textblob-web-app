@@ -10,14 +10,55 @@ textblob-web-app/
 ├── requirements.txt  # 依赖清单
 ├── Dockerfile        # 打包用（需先装 Docker Desktop）
 ├── .dockerignore
-├── nltk_data/        # 语料库副本，供 Docker 构建时 COPY 进镜像（约 71 MB）
-├── docker.env        # 容器用的百度密钥（勿外传、勿提交，已在 .dockerignore 里排除）
+├── .gitignore        # 排除密钥与语料库
+├── nltk_data/        # 语料库副本（约 71 MB）——本地自备，不入仓库
+├── docker.env        # 容器用的百度密钥（勿外传、勿提交）
 ├── 启动网页.bat      # 双击启动（本地 venv 方式，推荐日常使用）
 ├── 启动网页-Docker.bat  # 双击启动（Docker 容器方式，演示/交作业用）
 ├── .streamlit/
 │   └── secrets.toml  # 百度翻译密钥（勿外传、勿提交）
 └── README.md
 ```
+
+**仓库里没有 `nltk_data/`、`docker.env`、`.streamlit/secrets.toml`。** 前两个体积大或无必要，第三个是密钥，都已写进 `.gitignore`。克隆下来是干净的代码，语料和密钥要自己补，步骤见下一节。
+
+## 克隆后首次运行
+
+仓库只含代码，语料和密钥需要自己准备。三步：
+
+1. **装依赖**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+```
+
+2. **配百度翻译密钥**
+
+在项目根目录建 `.streamlit\secrets.toml`：
+
+```toml
+BAIDU_APPID = "你的APPID"
+BAIDU_SECRET = "你的密钥"
+```
+
+不配也能启动，只是第 ⑧ 项翻译功能不可用，侧边栏会显示「未配置」。
+
+3. **准备语料库**
+
+```powershell
+.venv\Scripts\python -m textblob.download_corpora
+```
+
+正常网络下这条命令会下到 `%APPDATA%\nltk_data`。如果卡住或报错，是 `raw.githubusercontent.com` 被污染所致（详见下文「语料库说明」），需要走镜像或手动放置。
+
+**Docker 方式额外要求**：`Dockerfile` 会把项目下的 `nltk_data/` 拷进镜像，所以构建前必须先把语料复制到项目目录：
+
+```powershell
+robocopy "$env:APPDATA\nltk_data" ".\nltk_data" /E
+```
+
+否则镜像能构建成功，但运行时所有依赖语料的功能都会报 `Resource 'brown' not found`。
 
 ## 运行环境
 
@@ -226,7 +267,7 @@ docker rm -f textblob-web     # 删掉容器
 
 三点说明：
 
-- **语料库直接打进镜像，不用 `-v` 挂载**。Dockerfile 里把项目下的 `nltk_data/` COPY 进 `/root/nltk_data` 并 `chmod -R go-w`。这样一条 `docker run` 就能用，换台机器也一样。
+- **语料库直接打进镜像，不用 `-v` 挂载**。Dockerfile 里把项目下的 `nltk_data/` COPY 进 `/root/nltk_data` 并 `chmod -R go-w`。这样一条 `docker run` 就能用，换台机器也一样。**注意 `nltk_data/` 不在仓库里**，构建前要按「克隆后首次运行」第 3 步先复制到项目目录。
 - **Dockerfile 里刻意没有** `RUN python -m textblob.download_corpora`：构建时访问不了被污染的 `raw.githubusercontent.com`，必然失败。
 - **密钥用 `-e` 传入，不写进镜像**。`.dockerignore` 已排除 `.streamlit/`，避免密钥被烤进镜像层。
 
@@ -306,7 +347,7 @@ Docker Desktop 4.99 在这台机器上是 **per-user 安装**（日志 `Running 
 
 **页面打不开** → 运行窗口不能关，关掉即停服。容器方式则 `docker ps` 看是否 Up。
 
-**报 MissingCorpusError** → 语料目录被移动或删除，重新安装到 `%APPDATA%\nltk_data`；Docker 里则是镜像构建时没带上 `nltk_data/`。
+**报 MissingCorpusError** → 语料目录被移动或删除，重新安装到 `%APPDATA%\nltk_data`；Docker 里则是构建时没把项目下的 `nltk_data/` 拷进去（该目录不在仓库中，需自备）。
 
 **直接用 `python` 启动报错** → 用的是系统 3.15.2，必须用完整 venv 路径。
 
