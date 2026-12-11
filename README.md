@@ -62,38 +62,32 @@ robocopy "$env:APPDATA\nltk_data" ".\nltk_data" /E
 
 ## 运行环境
 
-Python 解释器与依赖都在这个虚拟环境里，**不要用系统的 `python`（那是 3.15.2，跑不了本项目）**：
+依赖装在一个独立的虚拟环境里，**不要直接用系统的 `python` 启动**，避免依赖污染。下文用 `<venv>` 指代虚拟环境根目录：
 
 ```
-D:\pythonproject\TextBlob-dev\TextBlob-dev\.venv
+<项目目录>\.venv
 ```
+
+以下是开发时记录的版本，供参考：
 
 - Python 3.13.17
 - textblob 0.20.1（editable，指向本地 src）
 - streamlit 1.67.0
-- NLTK 语料库：`C:\Users\34833\AppData\Roaming\nltk_data`
+- NLTK 语料库：`%APPDATA%\nltk_data`
 
 ## 启动方式
 
-**最省事：双击桌面快捷方式。**
+**最省事：双击启动脚本。** `启动网页.bat` 走本地虚拟环境，`启动网页-Docker.bat` 走容器。
 
-桌面上已建好三个快捷方式（2026-11-16 建，可直接用）：
+两个脚本都会自动用 `8501` 端口并打开浏览器；Docker 那个会先检查引擎，没启动就自己拉起 Docker Desktop 并等到就绪（最多 90 秒）。端口被占用时本地版会自动顺延到 8502/8503。
 
-| 快捷方式 | 用途 | 端口 |
-|---|---|---|
-| `TextBlob 网页（Docker）` | 走容器，最稳，和交作业的镜像完全一致 | 8501 |
-| `TextBlob 网页（本地）` | 走本地虚拟环境，改代码后即时生效 | 8501，被占用则自动顺延 8502/8503… |
-| `TextBlob 网页.url` | 直接打开网页；**前提是服务已经在跑** | 8501 |
+**注意：两个启动器不要同时开。** 容器默认占 8501，此时再开本地版会落到 8502，两边各跑一份容易搞混状态。用哪个就只开哪个。
 
-两个启动器都会自动打开浏览器。Docker 那个会先检查引擎，没启动就自己拉起 Docker Desktop 并等到就绪（最多 90 秒）。
-
-**注意：两个启动器不要同时开。** 容器默认占 8501，此时再开本地版它会自动落到 8502（已实测两个能同时跑，浏览器分别开 localhost:8501 / 8502）。想彻底避免混乱：用哪个就只开哪个。
-
-**方式三：终端命令**
+**方式二：终端命令**
 
 ```powershell
-cd D:\pythonproject\textblob-web-app
-D:\pythonproject\TextBlob-dev\TextBlob-dev\.venv\Scripts\python.exe -m streamlit run app.py
+cd <项目目录>
+<venv>\Scripts\python.exe -m streamlit run app.py
 ```
 
 浏览器访问 <http://localhost:8501>。关闭运行窗口即停止服务。
@@ -143,7 +137,7 @@ D:\pythonproject\TextBlob-dev\TextBlob-dev\.venv\Scripts\python.exe -m streamlit
 语料已通过镜像手动安装到 `%APPDATA%\nltk_data`。判断是否可用：
 
 ```powershell
-D:\pythonproject\TextBlob-dev\TextBlob-dev\.venv\Scripts\python.exe -c "import nltk; nltk.data.find('corpora/brown'); print('OK')"
+<venv>\Scripts\python.exe -c "import nltk; nltk.data.find('corpora/brown'); print('OK')"
 ```
 
 注意：`download_corpora` 最后打印的 `Finished.` **不代表成功**，它只代表循环跑完了。
@@ -244,7 +238,7 @@ Docker Desktop → **Settings → Docker Engine**，在原 JSON 里追加 `regis
 ### 构建与运行
 
 ```powershell
-cd D:\pythonproject\textblob-web-app
+cd <项目目录>
 
 docker build -t textblob-web .
 
@@ -273,7 +267,7 @@ docker rm -f textblob-web     # 删掉容器
 
 ### 为什么不挂载语料目录（实测踩坑记录）
 
-第一版用 `-v C:\Users\34833\AppData\Roaming\nltk_data:/root/nltk_data` 挂载，容器起来了、网页也是 200，但**所有需要语料的功能全挂**，报错是：
+第一版用 `-v %APPDATA%\nltk_data:/root/nltk_data` 挂载，容器起来了、网页也是 200，但**所有需要语料的功能全挂**，报错是：
 
 ```
 Resource 'brown' not found ... Refused, writable by other accounts
@@ -310,7 +304,7 @@ docker load -i textblob-web.tar
 docker run -d --name textblob-web -p 8501:8501 -e BAIDU_APPID=xxx -e BAIDU_SECRET=xxx textblob-web
 ```
 
-**本机已生成并验证过：`D:\pythonproject\textblob-web.tar`（212.5 MB），同目录还有 `textblob-web.tar 使用说明.txt`（可直接发给对方）。**
+**开发时已生成并验证过 `textblob-web.tar`（212.5 MB），可随仓库之外单独分发。**
 导出耗时 3.7 秒；再 `docker load` 回去 16.6 秒、输出 `Loaded image: textblob-web:latest`，镜像仍是 975 MB，说明 tar 完整可用。
 
 对方只需装 Docker，不需要 Python、不需要语料、不需要改路径。975 MB 的镜像 `docker save` 出来只有 212 MB（层本身是压缩存放的），U 盘或网盘传都没问题。
