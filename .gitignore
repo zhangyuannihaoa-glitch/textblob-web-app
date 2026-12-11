@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+
+# 密钥：绝不提交
+docker.env
+.streamlit/secrets.toml
+
+# NLTK 语料库副本（约 71 MB，运行时自动下载即可）
+nltk_data/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
